@@ -1,3 +1,5 @@
-*.vscode
 *.pdf
+.vscode/
+
+*.env
 secrets/
