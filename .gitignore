@@ -1,5 +1,7 @@
 *.pdf
 .vscode/
+.resources/
 
 *.env
-secrets/
+secrets/*
+!secrets/.gitkeep
