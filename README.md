@@ -2,7 +2,7 @@
 
 # Inception
 
-A multi-container system administration infrastructure built with Docker and Docker Compose, running WordPress, MariaDB, and NGINX with TLSv1.2/TLSv1.3 on Debian Bookworm.
+A multi-container system administration infrastructure built with Docker and Docker Compose, running WordPress, MariaDB, and NGINX with TLSv1.2/TLSv1.3 on Debian Bookworm (`debian:bookworm-slim`).
 
 ---
 
@@ -20,7 +20,7 @@ The infrastructure is composed of three dedicated containers communicating over 
 
 ### 1.2 Architectural & Design Choices
 
-- **Base Image (`debian:bookworm`):**
+- **Base Image (`debian:bookworm-slim`):**
   - **No `:latest` tag:** Strictly adheres to the rule prohibiting unversioned or `latest` tags.
   - **Modern Security & Stability:** Debian 11 (*Bullseye*) has reached end-of-life for primary security support; Debian 12 (*Bookworm*) provides active security patches, modern package versions, and a robust LTS foundation.
   - **Standard glibc & ecosystem:** Ensures reliable execution and predictable paths (`/etc/nginx/`, `/etc/mysql/`, `/etc/php/8.2/`) across all containers.
@@ -65,20 +65,27 @@ The infrastructure is composed of three dedicated containers communicating over 
 ## 2. Instructions
 
 ### 2.1 Prerequisites
-- Linux OS with `docker` and `docker compose` installed.
+- Linux VM with `docker`, `docker compose`, `make`, and `openssl` installed.
 - Add domain routing to `/etc/hosts`:
   ```bash
-  sudo echo "127.0.0.1 sklaokli.42.fr" >> /etc/hosts
+  echo "127.0.0.1 sklaokli.42.fr" | sudo tee -a /etc/hosts
   ```
 
 ### 2.2 Setup & Credentials
-Create required secrets in `secrets/`:
-```bash
-mkdir -p secrets
-echo "your_root_password" > secrets/db_root_password.txt
-echo "your_user_password" > secrets/db_password.txt
-echo "your_admin_password" > secrets/credentials.txt
-```
+1. Create your environment file from the template:
+   ```bash
+   cp srcs/.env.example srcs/.env
+   ```
+   Fill in `DATA_PATH`, `DOMAIN_NAME`, database settings, and WordPress users (remember: `WP_ADMIN_USER` must **not** contain `admin` or `administrator`).
+2. Generate or create the required Docker secret files in `secrets/`:
+   ```bash
+   make setup
+   ```
+   This automatically generates random 32-character passwords with `0600` permissions in:
+   - `secrets/db_root_password.txt`
+   - `secrets/db_password.txt`
+   - `secrets/wp_admin_password.txt`
+   - `secrets/wp_user_password.txt`
 
 ### 2.3 Compilation & Execution
 All lifecycle management is orchestrated through the root `Makefile`:
@@ -89,15 +96,24 @@ All lifecycle management is orchestrated through the root `Makefile`:
   # or
   make up
   ```
-- **Stop containers:**
+- **Stop containers (pause without removing):**
   ```bash
   make stop
   ```
-- **View container status:**
+- **Resume stopped containers:**
+  ```bash
+  make start
+  ```
+- **Stop and remove containers and network:**
+  ```bash
+  make down
+  ```
+- **View container status / stream logs:**
   ```bash
   make status
+  make logs
   ```
-- **Full cleanup (removes containers, networks, and volumes):**
+- **Full reset (removes containers, images, volumes, host data, and generated secrets):**
   ```bash
   make fclean
   ```
@@ -122,51 +138,3 @@ In accordance with Chapter IV of the subject:
 - **Concept Learning & Exploration:** AI was used as a learning companion to clarify the Linux process model (PID 1, `execve` signal propagation), Docker network isolation, and comparisons between named volumes and bind mounts.
 - **Troubleshooting:** Used to review syntax and configuration options for PHP-FPM pool listening directives and NGINX TLS restrictions.
 - **Verification:** All generated architectural decisions and configurations were independently verified against the official documentation and peer-reviewed in the 42 environment.
-
----
-
-## 4. Appendix: Service Reference & Notes
-
-### NGINX & OpenSSL Reference
-
-#### SSL Certificate Generation
-```bash
-mkdir -p /etc/nginx/ssl
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /etc/nginx/ssl/inception.key \
-    -out /etc/nginx/ssl/inception.crt \
-    -subj "/C=TH/ST=Bangkok/L=Bangkok/O=42/OU=sklaokli/CN=sklaokli.42.fr"
-```
-- `req -x509`: Create a self-signed X.509 certificate.
-- `-nodes`: Do not encrypt the private key with a password so NGINX can boot non-interactively.
-- `-days 365`: Valid for 1 year.
-- `-newkey rsa:2048`: 2048-bit RSA key.
-- `-subj`: Non-interactive certificate subject info (`CN=sklaokli.42.fr`).
-
-#### NGINX Server Block Sample (`/etc/nginx/conf.d/default.conf`)
-```nginx
-server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
-
-    server_name sklaokli.42.fr;
-
-    ssl_certificate /etc/nginx/ssl/inception.crt;
-    ssl_certificate_key /etc/nginx/ssl/inception.key;
-    ssl_protocols TLSv1.2 TLSv1.3;
-
-    root /var/www/html;
-    index index.php index.html;
-
-    location / {
-        try_files $uri $uri/ /index.php?$args;
-    }
-
-    location ~ \.php$ {
-        include fastcgi_params;
-        fastcgi_intercept_errors on;
-        fastcgi_pass wordpress:9000;
-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-    }
-}
-```
