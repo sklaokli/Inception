@@ -1,4 +1,21 @@
 services:
+  nginx:
+    build: ./requirements/nginx
+    container_name: nginx
+    image: nginx:inception
+    restart: unless-stopped
+    depends_on:
+      - wordpress
+      - adminer
+    env_file:
+      - .env
+    volumes:
+      - wordpress_data:/var/www/html:ro
+    networks:
+      - inception
+    ports:
+      - "443:443"
+
   mariadb:
     build: ./requirements/mariadb
     container_name: mariadb
@@ -36,21 +53,17 @@ services:
     expose:
       - "9000"
 
-  nginx:
-    build: ./requirements/nginx
-    container_name: nginx
-    image: nginx:inception
+  adminer:
+    build: ./requirements/bonus/adminer
+    container_name: adminer
+    image: adminer:inception
     restart: unless-stopped
     depends_on:
-      - wordpress
-    env_file:
-      - .env
-    volumes:
-      - wordpress_data:/var/www/html:ro
+      - mariadb
     networks:
       - inception
-    ports:
-      - "443:443"
+    expose:
+      - "8080"
 
 volumes:
   mariadb_data:
@@ -58,14 +71,14 @@ volumes:
     driver_opts:
       type: none
       o: bind
-      device: ${DATA_PATH}/mariadb
+      device: ${DATA_PATH:-/home/sklaokli/data}/mariadb
 
   wordpress_data:
     driver: local
     driver_opts:
       type: none
       o: bind
-      device: ${DATA_PATH}/wordpress
+      device: ${DATA_PATH:-/home/sklaokli/data}/wordpress
 
 networks:
   inception:

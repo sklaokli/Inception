@@ -1,13 +1,13 @@
 .PHONY: all setup build help						# Setup & build
-.PHONY: up info down stop start						# Runtime control
+.PHONY: up info sandbox down stop start				# Runtime control
 .PHONY: status logs clean fclean re					# Inspection & reset
 .PHONY: $(SH_TARGETS) $(LOG_TARGETS)				# Per-service targets
 
 .DEFAULT_GOAL	:=	all
 
 NAME			:=	inception
-SERVICES		:=	nginx mariadb wordpress
-VOLUMES			:=	$(filter-out nginx, $(SERVICES))
+SERVICES		:=	nginx mariadb wordpress adminer
+VOLUMES			:=	$(filter-out nginx adminer, $(SERVICES))
 SH_TARGETS		:=	$(addprefix sh-, $(SERVICES))
 LOG_TARGETS		:=	$(addprefix logs-, $(SERVICES))
 ENV				:=	./srcs/.env
@@ -22,9 +22,11 @@ SECRETS			:=	$(addprefix $(SECRET_DIR)/, $(SECRET_FILES))
 
 -include $(ENV)
 
-DATA_PATH		?=	/home/$(USER)/data
 DOMAIN_NAME		?=	$(USER).42.fr
+DATA_PATH		:=	/home/$(USER)/data
 DATA_DIR		:=	$(addprefix $(DATA_PATH)/, $(VOLUMES))
+
+export DATA_PATH
 
 all: build up
 
@@ -68,10 +70,11 @@ info: $(ENV) ## Show site URLs and credentials
 	@echo "Sites:"
 	@echo "  Website : https://$(DOMAIN_NAME)"
 	@echo "  WP Admin: https://$(DOMAIN_NAME)/wp-admin"
+	@echo "  Adminer : https://$(DOMAIN_NAME)/adminer"
 	@echo ""
 	@echo "Credentials:"
-	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRET_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
 	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRET_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"
+	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRET_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRET_DIR)/db_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
 
@@ -95,6 +98,9 @@ fclean: ## Full reset: wipe containers, images, volumes, data, and secrets
 	fi
 	@$(COMPOSE) down --rmi all --volumes --remove-orphans
 	@rm -f $(SECRETS)
+
+sandbox: ## Create a disposable debian container
+	@docker run -it --rm debian:bookworm-slim bash
 
 status: ## Show container status
 	@$(COMPOSE) ps
