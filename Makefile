@@ -13,12 +13,12 @@ LOG_TARGETS		:=	$(addprefix logs-, $(SERVICES))
 ENV				:=	./srcs/.env
 COMPOSE			:=	docker compose -p $(NAME) --env-file $(ENV) -f ./srcs/docker-compose.yml
 
-SECRETS_DIR		:=	./secrets
+SECRET_DIR		:=	./secrets
 SECRET_FILES	:=	db_root_password.txt \
 					db_password.txt \
 					wp_admin_password.txt \
 					wp_user_password.txt
-SECRETS			:=	$(addprefix $(SECRETS_DIR)/, $(SECRET_FILES))
+SECRETS			:=	$(addprefix $(SECRET_DIR)/, $(SECRET_FILES))
 
 -include $(ENV)
 
@@ -40,10 +40,10 @@ $(ENV):
 	@echo "Run 'cp srcs/.env.example srcs/.env' and configure your settings first." >&2
 	@exit 1;
 
-$(SECRETS_DIR):
-	@mkdir -p $(SECRETS_DIR) && chmod 700 $(SECRETS_DIR)
+$(SECRET_DIR):
+	@mkdir -p $(SECRET_DIR) && chmod 700 $(SECRET_DIR)
 
-$(SECRETS_DIR)/%.txt: | $(ENV) $(SECRETS_DIR)
+$(SECRET_DIR)/%.txt: | $(ENV) $(SECRET_DIR)
 	@if [ -d "$(DATA_PATH)/mariadb" ] || [ -d "$(DATA_PATH)/wordpress" ]; then \
 		echo "Error: $(DATA_PATH) already exists, but $@ is missing." >&2; \
 		echo "Restore $@ or run 'make fclean' first so secrets and data stay in sync." >&2; \
@@ -70,10 +70,10 @@ info: $(ENV) ## Show site URLs and credentials
 	@echo "  WP Admin: https://$(DOMAIN_NAME)/wp-admin"
 	@echo ""
 	@echo "Credentials:"
-	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRETS_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
-	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRETS_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"
-	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRETS_DIR)/db_password.txt 2>/dev/null || echo missing)"
-	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRETS_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
+	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRET_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
+	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRET_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"
+	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRET_DIR)/db_password.txt 2>/dev/null || echo missing)"
+	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
 
 down: ## Stop and remove containers and network
 	@$(COMPOSE) down

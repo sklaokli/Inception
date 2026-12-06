@@ -1,7 +1,10 @@
 *.pdf
 .vscode/
 .resources/
-REFERENCE.md
+*.md
+!README.md
+!DEV_DOC.md
+!USER_DOC.md
 
 *.env
 secrets/*
