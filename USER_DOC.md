@@ -70,7 +70,7 @@ Non-sensitive settings and confidential passwords are stored separately:
   - `secrets/wp_user_password.txt` — Secondary WordPress author (`WP_USER`) password
 
 ### Rotating or Changing Credentials
-- If `make setup` generated random passwords, inspect them in `secrets/*.txt` (permissions `0600`) to log into WordPress.
+- If `make setup` generated random passwords, run `make info` (or inspect `secrets/*.txt`, permissions `0600`) to get your login passwords.
 - To set custom passwords before the first launch, edit the files in `secrets/` before running `make up`.
 - Once WordPress and MariaDB have initialized their volumes, changing `secrets/*.txt` alone will not overwrite passwords already stored in the database; update them inside WordPress (`Users` -> `Profile` or `wp user update`) or MariaDB (`ALTER USER`), or run `make fclean && make up` for a clean re-initialization.
 
@@ -83,7 +83,7 @@ Non-sensitive settings and confidential passwords are stored separately:
   make status
   ```
   All three containers (`nginx`, `wordpress`, `mariadb`) should show status `Up`.
-- **Inspect service logs:**
+- **Inspect recent service logs:**
   ```bash
   make logs
   ```

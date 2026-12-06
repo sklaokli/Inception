@@ -1,6 +1,7 @@
 *.pdf
 .vscode/
 .resources/
+REFERENCE.md
 
 *.env
 secrets/*

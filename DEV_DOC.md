@@ -67,8 +67,11 @@ The root [Makefile](file:///home/sklaokli/sgoinfre/inception-scratch/Makefile) w
 ## 3. Managing Containers, Networks, and Volumes
 
 ### Makefile Targets
+- `make help` — Lists all available Makefile targets.
 - `make status` — Lists container states (`docker compose ... ps`).
-- `make logs` — Follows live stdout/stderr logs from all services.
+- `make logs` / `make logs-<service>` — Shows the last 50 lines of logs (all services or `nginx`/`mariadb`/`wordpress`).
+- `make sh-<service>` — Opens an interactive `bash` shell inside `nginx`, `mariadb`, or `wordpress`.
+- `make info` — Prints site URLs and displays `secrets/*.txt` passwords.
 - `make stop` / `make start` — Pauses and resumes containers.
 - `make down` — Stops and removes containers and the `inception` bridge network.
 
@@ -106,4 +109,4 @@ Persistent data uses **Docker named volumes** (`inception_mariadb_data` and `inc
 ### How Persistence Works Across Restarts
 1. On initial startup, `mariadb` runs `mariadb-install-db` and `mariadbd --bootstrap` only if `/var/lib/mysql/${MYSQL_DATABASE}` does not exist yet, then executes `mariadbd` directly as PID 1.
 2. `wordpress` waits for `mariadb:3306` using `mariadb-admin ping`, downloads WordPress, creates `wp-config.php`, installs the site, and creates the secondary user only when WordPress is not yet installed, then executes `php-fpm8.2 -F` as PID 1.
-3. Stopping or removing containers (`make stop`, `make down`, or container crash restarts via `restart: unless-stopped`) preserves all database records and site files in `/home/<login>/data/`. Only `make fclean` deletes the named volumes and host data directories.
+3. Stopping or removing containers (`make stop`, `make down`, or container crash restarts via `restart: unless-stopped`) preserves all database records and site files in `/home/<login>/data/`. Only `make fclean` deletes the named volumes, host data directories, and generated `secrets/*.txt`.
