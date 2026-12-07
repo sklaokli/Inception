@@ -6,8 +6,8 @@
 .DEFAULT_GOAL	:=	all
 
 NAME			:=	inception
-SERVICES		:=	nginx mariadb wordpress adminer
-VOLUMES			:=	$(filter-out nginx adminer, $(SERVICES))
+SERVICES		:=	nginx mariadb wordpress adminer goaccess static
+VOLUMES			:=	$(filter-out nginx adminer goaccess static, $(SERVICES))
 SH_TARGETS		:=	$(addprefix sh-, $(SERVICES))
 LOG_TARGETS		:=	$(addprefix logs-, $(SERVICES))
 ENV				:=	./srcs/.env
@@ -63,14 +63,16 @@ build: setup ## Build Docker images
 
 up: setup ## Start containers in background (builds missing images)
 	@$(COMPOSE) up -d
+	@echo ""
 	@$(MAKE) --no-print-directory info
 
 info: $(ENV) ## Show site URLs and credentials
-	@echo ""
 	@echo "Sites:"
 	@echo "  Website : https://$(DOMAIN_NAME)"
 	@echo "  WP Admin: https://$(DOMAIN_NAME)/wp-admin"
 	@echo "  Adminer : https://$(DOMAIN_NAME)/adminer"
+	@echo "  GoAccess: https://$(DOMAIN_NAME)/goaccess"
+	@echo "  Static  : https://$(DOMAIN_NAME)/popcat"
 	@echo ""
 	@echo "Credentials:"
 	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRET_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"

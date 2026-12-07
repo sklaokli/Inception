@@ -34,21 +34,6 @@ if [ ! -f "/var/www/html/wp-config.php" ] || ! wp core is-installed --path=/var/
         wp core download --path=/var/www/html --allow-root
     fi
 
-    echo "Waiting for MariaDB to be ready..."
-    ready=0
-    for _ in $(seq 1 30); do
-        if mariadb-admin ping -h mariadb -u "${MYSQL_USER}" -p"${MYSQL_PASSWORD}" --silent 2>/dev/null; then
-            ready=1
-            break
-        fi
-        sleep 1
-    done
-
-    if [ "$ready" -ne 1 ]; then
-        echo "MariaDB connection timed out." >&2
-        exit 1
-    fi
-
     if [ ! -f "/var/www/html/wp-config.php" ]; then
         echo "Configuring wp-config.php..."
         wp config create \

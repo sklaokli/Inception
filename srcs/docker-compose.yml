@@ -7,10 +7,13 @@ services:
     depends_on:
       - wordpress
       - adminer
+      - static
     env_file:
       - .env
     volumes:
       - wordpress_data:/var/www/html:ro
+      - nginx_logs:/var/log/nginx
+      - goaccess_html:/var/www/goaccess:ro
     networks:
       - inception
     ports:
@@ -65,6 +68,33 @@ services:
     expose:
       - "8080"
 
+  goaccess:
+    build: ./requirements/bonus/goaccess
+    container_name: goaccess
+    image: goaccess:inception
+    restart: unless-stopped
+    depends_on:
+      - nginx
+    env_file:
+      - .env
+    volumes:
+      - nginx_logs:/var/log/nginx:ro
+      - goaccess_html:/var/www/goaccess
+    networks:
+      - inception
+    expose:
+      - "8081"
+
+  static:
+    build: ./requirements/bonus/static
+    container_name: static
+    image: static:inception
+    restart: unless-stopped
+    networks:
+      - inception
+    expose:
+      - "8082"
+
 volumes:
   mariadb_data:
     driver: local
@@ -79,6 +109,9 @@ volumes:
       type: none
       o: bind
       device: ${DATA_PATH:-/home/sklaokli/data}/wordpress
+
+  nginx_logs:
+  goaccess_html:
 
 networks:
   inception:
