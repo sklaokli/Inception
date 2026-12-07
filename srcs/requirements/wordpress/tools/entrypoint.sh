@@ -13,6 +13,10 @@ if [ -f "/run/secrets/wp_user_password" ]; then
     WP_USER_PASSWORD=$(tr -d '\r\n' < /run/secrets/wp_user_password)
 fi
 
+if [ -f "/run/secrets/wp_redis_password" ]; then
+	WP_REDIS_PASSWORD=$(tr -d '\r\n' < /run/secrets/wp_redis_password)
+fi
+
 : "${DOMAIN_NAME:?DOMAIN_NAME is required}"
 : "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"
 : "${MYSQL_USER:?MYSQL_USER is required}"
@@ -24,9 +28,9 @@ fi
 : "${WP_USER:?WP_USER is required}"
 : "${WP_USER_PASSWORD:?WP_USER_PASSWORD is required}"
 : "${WP_USER_EMAIL:?WP_USER_EMAIL is required}"
+: "${WP_REDIS_PASSWORD:?WP_REDIS_PASSWORD is required}"
 
 mkdir -p /var/www/html /run/php
-chown -R www-data:www-data /var/www/html /run/php
 
 if [ ! -f "/var/www/html/wp-config.php" ] || ! wp core is-installed --path=/var/www/html --allow-root 2>/dev/null; then
     if [ ! -f "/var/www/html/wp-includes/version.php" ]; then
@@ -44,6 +48,11 @@ if [ ! -f "/var/www/html/wp-config.php" ] || ! wp core is-installed --path=/var/
             --dbhost="mariadb:3306" \
             --allow-root
     fi
+
+    echo "Waiting for MariaDB..."
+    until wp db check --path=/var/www/html --allow-root >/dev/null 2>&1; do
+        sleep 2
+    done
 
     if ! wp core is-installed --path=/var/www/html --allow-root 2>/dev/null; then
         echo "Installing WordPress..."
@@ -71,5 +80,21 @@ if [ ! -f "/var/www/html/wp-config.php" ] || ! wp core is-installed --path=/var/
     chown -R www-data:www-data /var/www/html
     echo "WordPress initialized successfully."
 fi
+
+if wp core is-installed --path=/var/www/html --allow-root 2>/dev/null; then
+    wp config set WP_REDIS_HOST "redis" --path=/var/www/html --allow-root
+    wp config set WP_REDIS_PORT 6379 --raw --path=/var/www/html --allow-root
+    wp config set WP_REDIS_PASSWORD "${WP_REDIS_PASSWORD}" --path=/var/www/html --allow-root
+
+    if ! wp plugin is-installed redis-cache --path=/var/www/html --allow-root >/dev/null 2>&1; then
+        wp plugin install redis-cache --activate --path=/var/www/html --allow-root
+    elif ! wp plugin is-active redis-cache --path=/var/www/html --allow-root >/dev/null 2>&1; then
+        wp plugin activate redis-cache --path=/var/www/html --allow-root
+    fi
+
+    wp redis enable --path=/var/www/html --allow-root || true
+fi
+
+chown -R www-data:www-data /var/www/html /run/php
 
 exec php-fpm8.2 -F

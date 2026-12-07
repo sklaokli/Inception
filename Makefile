@@ -1,13 +1,8 @@
-.PHONY: all setup build help						# Setup & build
-.PHONY: up info sandbox down stop start				# Runtime control
-.PHONY: status logs clean fclean re					# Inspection & reset
-.PHONY: $(SH_TARGETS) $(LOG_TARGETS)				# Per-service targets
-
 .DEFAULT_GOAL	:=	all
 
 NAME			:=	inception
-SERVICES		:=	nginx mariadb wordpress adminer goaccess static
-VOLUMES			:=	$(filter-out nginx adminer goaccess static, $(SERVICES))
+SERVICES		:=	nginx mariadb wordpress adminer goaccess static redis
+VOLUMES			:=	mariadb wordpress
 SH_TARGETS		:=	$(addprefix sh-, $(SERVICES))
 LOG_TARGETS		:=	$(addprefix logs-, $(SERVICES))
 ENV				:=	./srcs/.env
@@ -17,7 +12,8 @@ SECRET_DIR		:=	./secrets
 SECRET_FILES	:=	db_root_password.txt \
 					db_password.txt \
 					wp_admin_password.txt \
-					wp_user_password.txt
+					wp_user_password.txt \
+					wp_redis_password.txt
 SECRETS			:=	$(addprefix $(SECRET_DIR)/, $(SECRET_FILES))
 
 -include $(ENV)
@@ -27,6 +23,11 @@ DATA_PATH		:=	/home/$(USER)/data
 DATA_DIR		:=	$(addprefix $(DATA_PATH)/, $(VOLUMES))
 
 export DATA_PATH
+
+.PHONY: all setup build help						# Setup & build
+.PHONY: up info sandbox down stop start				# Runtime contro
+.PHONY: status logs clean fclean re					# Inspection & rese
+.PHONY: $(SH_TARGETS) $(LOG_TARGETS)				# Per-service target
 
 all: build up
 
@@ -77,6 +78,7 @@ info: $(ENV) ## Show site URLs and credentials
 	@echo "Credentials:"
 	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRET_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"
 	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRET_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
+	@printf "  WP Redis (%s): %s\n" "$(WP_REDIS_USER)" "$$(cat $(SECRET_DIR)/wp_redis_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRET_DIR)/db_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
 

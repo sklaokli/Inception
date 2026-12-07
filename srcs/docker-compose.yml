@@ -49,12 +49,25 @@ services:
       - db_password
       - wp_admin_password
       - wp_user_password
+      - wp_redis_password
     volumes:
       - wordpress_data:/var/www/html
     networks:
       - inception
     expose:
       - "9000"
+
+  redis:
+    build: ./requirements/bonus/redis
+    container_name: redis
+    image: redis:inception
+    restart: unless-stopped
+    secrets:
+      - wp_redis_password
+    networks:
+      - inception
+    expose:
+      - "6379"
 
   adminer:
     build: ./requirements/bonus/adminer
@@ -127,3 +140,5 @@ secrets:
     file: ../secrets/wp_admin_password.txt
   wp_user_password:
     file: ../secrets/wp_user_password.txt
+  wp_redis_password:
+    file: ../secrets/wp_redis_password.txt
