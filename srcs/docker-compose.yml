@@ -45,20 +45,6 @@ services:
       - inception
     expose:
       - "3306"
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          MYSQL_PWD="$$(tr -d '\r\n' < /run/secrets/db_password)"
-          mariadb --no-defaults --protocol=tcp
-          -h 127.0.0.1
-          -u "$$MYSQL_USER"
-          "$$MYSQL_DATABASE"
-          -e 'SELECT 1;' >/dev/null
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 60s
 
   wordpress:
     build: ./requirements/wordpress
@@ -66,10 +52,8 @@ services:
     image: wordpress:inception
     restart: unless-stopped
     depends_on:
-      mariadb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - mariadb
+      - redis
     env_file:
       - .env
     secrets:
@@ -99,16 +83,6 @@ services:
       - inception
     expose:
       - "6379"
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          REDISCLI_AUTH="$$(tr -d '\r\n' < /run/secrets/wp_redis_password)"
-          redis-cli ping | grep -qx PONG
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 5s
 
   adminer:
     build: ./requirements/bonus/adminer
@@ -116,8 +90,7 @@ services:
     image: adminer:inception
     restart: unless-stopped
     depends_on:
-      mariadb:
-        condition: service_healthy
+      - mariadb
     networks:
       - inception
     expose:
