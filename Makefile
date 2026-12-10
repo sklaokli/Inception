@@ -2,7 +2,7 @@
 
 # Project
 NAME            := inception
-SERVICES        := nginx mariadb wordpress adminer goaccess static redis
+SERVICES        := nginx mariadb wordpress adminer goaccess static redis ftp
 VOLUMES         := mariadb wordpress
 
 # Docker Compose
@@ -19,7 +19,8 @@ SECRET_FILES    := db_root_password.txt \
                    db_password.txt \
                    wp_admin_password.txt \
                    wp_user_password.txt \
-                   wp_redis_password.txt
+                   wp_redis_password.txt \
+		   ftp_password.txt
 SECRETS         := $(addprefix $(SECRET_DIR)/, $(SECRET_FILES))
 
 # Environment
@@ -95,12 +96,13 @@ sandbox: ## Create a disposable Debian container
 
 # Information and inspection
 
-info: $(ENV) ## Show site URLs
-	@echo "Sites:"
+info: $(ENV) ## Show service addresses
+	@echo "Services:"
 	@echo "  Wordpress : https://$(DOMAIN_NAME)"
 	@echo "  Adminer   : https://adminer.$(DOMAIN_NAME)"
 	@echo "  GoAccess  : https://goaccess.$(DOMAIN_NAME)"
 	@echo "  Static    : https://popcat.$(DOMAIN_NAME)"
+	@echo "  FTP       : ftp://127.0.0.1:21"
 
 credentials: $(ENV) ## Show service credentials
 	@echo "Credentials:"
@@ -109,6 +111,7 @@ credentials: $(ENV) ## Show service credentials
 	@printf "  Redis    (default): %s\n" "$$(cat $(SECRET_DIR)/wp_redis_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRET_DIR)/db_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
+	@printf "  FTP      (%s): %s\n" "$(FTP_USER)" "$$(cat $(SECRET_DIR)/ftp_password.txt 2>/dev/null || echo missing)"
 
 status: ## Show container status
 	@$(COMPOSE) ps

@@ -121,6 +121,29 @@ services:
     expose:
       - "8082"
 
+  ftp:
+    build: ./requirements/bonus/ftp
+    container_name: ftp
+    image: ftp:inception
+    restart: unless-stopped
+    depends_on:
+      - wordpress
+    environment:
+      FTP_USER: ${FTP_USER:?FTP_USER is required}
+    secrets:
+      - ftp_password
+    volumes:
+      - type: volume
+        source: wordpress_data
+        target: /var/www/html
+        volume:
+          nocopy: true
+    networks:
+      - inception
+    ports:
+      - "127.0.0.1:21:21"
+      - "127.0.0.1:21100-21110:21100-21110"
+
 volumes:
   mariadb_data:
     driver: local
@@ -160,3 +183,5 @@ secrets:
   wp_redis_password:
     file: ../secrets/wp_redis_password.txt
 
+  ftp_password:
+    file: ../secrets/ftp_password.txt
