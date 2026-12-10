@@ -7,11 +7,17 @@ services:
     depends_on:
       - wordpress
       - adminer
+      - goaccess
       - static
-    env_file:
-      - .env
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?DOMAIN_NAME is required}
     volumes:
-      - wordpress_data:/var/www/html:ro
+      - type: volume
+        source: wordpress_data
+        target: /var/www/html
+        read_only: true
+        volume:
+          nocopy: true
       - nginx_logs:/var/log/nginx
       - goaccess_html:/var/www/goaccess:ro
     networks:
@@ -30,11 +36,29 @@ services:
       - db_root_password
       - db_password
     volumes:
-      - mariadb_data:/var/lib/mysql
+      - type: volume
+        source: mariadb_data
+        target: /var/lib/mysql
+        volume:
+          nocopy: true
     networks:
       - inception
     expose:
       - "3306"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$(tr -d '\r\n' < /run/secrets/db_password)"
+          mariadb --no-defaults --protocol=tcp
+          -h 127.0.0.1
+          -u "$$MYSQL_USER"
+          "$$MYSQL_DATABASE"
+          -e 'SELECT 1;' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
 
   wordpress:
     build: ./requirements/wordpress
@@ -42,8 +66,10 @@ services:
     image: wordpress:inception
     restart: unless-stopped
     depends_on:
-      - mariadb
-      - redis
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - .env
     secrets:
@@ -52,7 +78,11 @@ services:
       - wp_user_password
       - wp_redis_password
     volumes:
-      - wordpress_data:/var/www/html
+      - type: volume
+        source: wordpress_data
+        target: /var/www/html
+        volume:
+          nocopy: true
     networks:
       - inception
     expose:
@@ -69,6 +99,16 @@ services:
       - inception
     expose:
       - "6379"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          REDISCLI_AUTH="$$(tr -d '\r\n' < /run/secrets/wp_redis_password)"
+          redis-cli ping | grep -qx PONG
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
 
   adminer:
     build: ./requirements/bonus/adminer
@@ -76,7 +116,8 @@ services:
     image: adminer:inception
     restart: unless-stopped
     depends_on:
-      - mariadb
+      mariadb:
+        condition: service_healthy
     networks:
       - inception
     expose:
@@ -87,10 +128,8 @@ services:
     container_name: goaccess
     image: goaccess:inception
     restart: unless-stopped
-    depends_on:
-      - nginx
-    env_file:
-      - .env
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?DOMAIN_NAME is required}
     volumes:
       - nginx_logs:/var/log/nginx:ro
       - goaccess_html:/var/www/goaccess
@@ -135,11 +174,16 @@ networks:
 secrets:
   db_root_password:
     file: ../secrets/db_root_password.txt
+
   db_password:
     file: ../secrets/db_password.txt
+
   wp_admin_password:
     file: ../secrets/wp_admin_password.txt
+
   wp_user_password:
     file: ../secrets/wp_user_password.txt
+
   wp_redis_password:
     file: ../secrets/wp_redis_password.txt
+

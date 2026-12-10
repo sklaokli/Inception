@@ -113,7 +113,7 @@ echo "[WordPress] Configuring Redis..."
 
 wp_cli config set WP_REDIS_HOST "redis"
 wp_cli config set WP_REDIS_PORT 6379 --raw
-wp_cli config set WP_REDIS_PASSWORD "${WP_REDIS_PASSWORD}"
+wp_cli config set WP_REDIS_PASSWORD "${WP_REDIS_PASSWORD}" --quiet
 
 if ! wp_cli plugin is-installed redis-cache >/dev/null 2>&1; then
     wp_cli plugin install redis-cache
