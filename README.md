@@ -36,23 +36,36 @@ NGINX is the only published web entrypoint. The FTP bonus has separate loopback-
 
 ```mermaid
 flowchart TD
-    Client["Browser"] -->|HTTPS 443| Nginx["NGINX"]
-    Nginx -->|FastCGI| WP["WordPress"]
-    Nginx --> Adminer["Adminer"]
-    Nginx --> GoAccess["GoAccess"]
-    Nginx --> Popcat["Popcat"]
-    WP --> DB["MariaDB"]
-    WP --> Redis["Redis"]
-    Adminer --> DB
-    FTPClient["FTP client"] -->|FTP 21, passive ports| FTP["FTP"]
-    FTP --> Site[("wordpress_data")]
-    WP --> Site
-    Nginx -->|Read only| Site
-    DB --> Data[("mariadb_data")]
-    Nginx --> Logs[("nginx_logs")]
-    Logs --> GoAccess
-    GoAccess --> Report[("goaccess_html")]
-    Report --> Nginx
+    Browser["Web Browser"] -->|HTTPS :443| NGINX["NGINX"]
+    Client["FTP Client"] -->|FTP :21| FTP["FTP"]
+
+    NGINX -->|FastCGI :9000| WP["WordPress"]
+    NGINX -->|HTTP :8080| Adminer["Adminer"]
+    NGINX -->|WebSocket :8081| GoAccess["GoAccess"]
+    NGINX -->|HTTP :8082| Static["Popcat"]
+
+    WP -->|SQL :3306| DB["MariaDB"]
+    WP -->|Cache :6379| Redis["Redis"]
+    Adminer -->|SQL :3306| DB
+
+    subgraph Storage["Docker Volumes"]
+        WPData[("wordpress_data<br/>Website files")]
+        DBData[("mariadb_data<br/>Database records")]
+        Logs[("nginx_logs<br/>Access logs")]
+        Report[("goaccess_html<br/>Dashboard files")]
+    end
+
+    WP -.->|Read / Write| WPData
+    FTP -.->|Read / Write| WPData
+    NGINX -.->|Read only| WPData
+
+    DB -.->|Read / Write| DBData
+
+    NGINX -.->|Write| Logs
+    GoAccess -.->|Read| Logs
+
+    GoAccess -.->|Write| Report
+    NGINX -.->|Read only| Report
 ```
 
 ### 1.3 Mandatory Comparisons
