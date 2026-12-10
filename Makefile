@@ -26,7 +26,7 @@ export DATA_PATH
 
 .PHONY: all setup build help						# Setup & build
 .PHONY: up info sandbox down stop start				# Runtime contro
-.PHONY: status logs clean fclean re					# Inspection & rese
+.PHONY: status logs cache-flush clean fclean re					# Inspection & rese
 .PHONY: $(SH_TARGETS) $(LOG_TARGETS)				# Per-service target
 
 all: build up
@@ -78,7 +78,7 @@ info: $(ENV) ## Show site URLs and credentials
 	@echo "Credentials:"
 	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRET_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"
 	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRET_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
-	@printf "  WP Redis (%s): %s\n" "$(WP_REDIS_USER)" "$$(cat $(SECRET_DIR)/wp_redis_password.txt 2>/dev/null || echo missing)"
+	@printf "  WP Redis (%s): %s\n" "$${WP_REDIS_USER:-default}" "$$(cat $(SECRET_DIR)/wp_redis_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRET_DIR)/db_password.txt 2>/dev/null || echo missing)"
 	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
 
@@ -95,12 +95,11 @@ clean: ## Remove containers and project Docker images
 	@$(COMPOSE) down --rmi local --remove-orphans
 
 fclean: ## Full reset: wipe containers, images, volumes, data, and secrets
-	@$(COMPOSE) down --volumes --remove-orphans
+	@$(COMPOSE) down --volumes --rmi local --remove-orphans
 	@if [ -d "$(DATA_PATH)" ]; then \
 		docker run --rm -v "$(DATA_PATH):/data" debian:bookworm-slim rm -rf $(addprefix /data/, $(VOLUMES)); \
 		rmdir "$(DATA_PATH)" 2>/dev/null || true; \
 	fi
-	@$(COMPOSE) down --rmi all --volumes --remove-orphans
 	@rm -f $(SECRETS)
 
 sandbox: ## Create a disposable debian container
@@ -117,5 +116,8 @@ $(SH_TARGETS): sh-%:
 
 $(LOG_TARGETS): logs-%:
 	@$(COMPOSE) logs --tail=50 $*
+
+cache-flush: ## Flush WordPress Redis object cache
+	@$(COMPOSE) exec wordpress wp cache flush --path=/var/www/html --allow-root
 
 re: fclean all ## Full reset and rebuild from scratch

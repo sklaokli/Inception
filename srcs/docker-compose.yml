@@ -43,6 +43,7 @@ services:
     restart: unless-stopped
     depends_on:
       - mariadb
+      - redis
     env_file:
       - .env
     secrets:
