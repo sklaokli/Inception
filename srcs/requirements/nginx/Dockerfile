@@ -7,9 +7,17 @@ RUN apt-get update && \
         nginx \
         openssl && \
     rm -rf /var/lib/apt/lists/* && \
-    rm -f /etc/nginx/sites-enabled/default /var/www/html/index.nginx-debian.html
+    rm -f /etc/nginx/sites-enabled/default \
+        /etc/nginx/conf.d/default.conf \
+        /var/www/html/index.nginx-debian.html
 
-COPY conf/default.conf /etc/nginx/conf.d/default.conf
+COPY conf/wordpress.conf \
+    conf/adminer.conf \
+    conf/goaccess.conf \
+    conf/static.conf \
+    /etc/nginx/templates/
+
+COPY conf/snippets/ /etc/nginx/snippets/
 COPY --chmod=755 tools/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 EXPOSE 443

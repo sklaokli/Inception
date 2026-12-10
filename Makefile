@@ -1,39 +1,51 @@
-.DEFAULT_GOAL	:=	all
+.DEFAULT_GOAL := all
 
-NAME			:=	inception
-SERVICES		:=	nginx mariadb wordpress adminer goaccess static redis
-VOLUMES			:=	mariadb wordpress
-SH_TARGETS		:=	$(addprefix sh-, $(SERVICES))
-LOG_TARGETS		:=	$(addprefix logs-, $(SERVICES))
-ENV				:=	./srcs/.env
-COMPOSE			:=	docker compose -p $(NAME) --env-file $(ENV) -f ./srcs/docker-compose.yml
+# Project
+NAME            := inception
+SERVICES        := nginx mariadb wordpress adminer goaccess static redis
+VOLUMES         := mariadb wordpress
 
-SECRET_DIR		:=	./secrets
-SECRET_FILES	:=	db_root_password.txt \
-					db_password.txt \
-					wp_admin_password.txt \
-					wp_user_password.txt \
-					wp_redis_password.txt
-SECRETS			:=	$(addprefix $(SECRET_DIR)/, $(SECRET_FILES))
+# Docker Compose
+ENV             := ./srcs/.env
+COMPOSE         := docker compose -p $(NAME) --env-file $(ENV) -f ./srcs/docker-compose.yml
 
+# Per-service targets
+SH_TARGETS      := $(addprefix sh-, $(SERVICES))
+LOG_TARGETS     := $(addprefix logs-, $(SERVICES))
+
+# Secrets
+SECRET_DIR      := ./secrets
+SECRET_FILES    := db_root_password.txt \
+                   db_password.txt \
+                   wp_admin_password.txt \
+                   wp_user_password.txt \
+                   wp_redis_password.txt
+SECRETS         := $(addprefix $(SECRET_DIR)/, $(SECRET_FILES))
+
+# Environment
 -include $(ENV)
 
-DOMAIN_NAME		?=	$(USER).42.fr
-DATA_PATH		:=	/home/$(USER)/data
-DATA_DIR		:=	$(addprefix $(DATA_PATH)/, $(VOLUMES))
+DOMAIN_NAME     ?= $(USER).42.fr
+DATA_PATH       := /home/$(USER)/data
+DATA_DIR        := $(addprefix $(DATA_PATH)/, $(VOLUMES))
 
 export DATA_PATH
 
-.PHONY: all setup build help						# Setup & build
-.PHONY: up info sandbox down stop start				# Runtime contro
-.PHONY: status logs cache-flush clean fclean re					# Inspection & rese
-.PHONY: $(SH_TARGETS) $(LOG_TARGETS)				# Per-service target
+# Phony targets
+.PHONY: all setup build help
+.PHONY: up down stop start sandbox
+.PHONY: info credentials status logs cache-flush
+.PHONY: clean fclean re
+.PHONY: $(SH_TARGETS) $(LOG_TARGETS)
 
-all: build up
+# Setup and build
+
+all: build
+	@$(MAKE) --no-print-directory up
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*##"; printf "Usage: make [target]\n\nTargets:\n"} \
-		/^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' \
+		/^[a-zA-Z_-]+:.*##/ { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' \
 		$(MAKEFILE_LIST)
 	@printf "  \033[36m%-14s\033[0m  %s\n" "sh-<service>" "Open bash inside a container ($(SERVICES))"
 	@printf "  \033[36m%-14s\033[0m  %s\n" "logs-<service>" "Show recent logs for a service ($(SERVICES))"
@@ -41,7 +53,7 @@ help: ## Show available commands
 $(ENV):
 	@echo "Error: $(ENV) not found." >&2
 	@echo "Run 'cp srcs/.env.example srcs/.env' and configure your settings first." >&2
-	@exit 1;
+	@exit 1
 
 $(SECRET_DIR):
 	@mkdir -p $(SECRET_DIR) && chmod 700 $(SECRET_DIR)
@@ -56,40 +68,66 @@ $(SECRET_DIR)/%.txt: | $(ENV) $(SECRET_DIR)
 	@chmod 600 $@
 	@echo "Generated secret: $@"
 
-setup: $(ENV) $(SECRETS) ## Generate secrets, check .env, and create data dirs
+setup: $(ENV) $(SECRETS) ## Generate secrets, check .env, and create data directories
 	@mkdir -p $(DATA_DIR)
 
 build: setup ## Build Docker images
 	@$(COMPOSE) build
 
-up: setup ## Start containers in background (builds missing images)
+# Runtime control
+
+up: setup ## Start containers in the background
 	@$(COMPOSE) up -d
 	@echo ""
 	@$(MAKE) --no-print-directory info
 
-info: $(ENV) ## Show site URLs and credentials
-	@echo "Sites:"
-	@echo "  Website : https://$(DOMAIN_NAME)"
-	@echo "  WP Admin: https://$(DOMAIN_NAME)/wp-admin"
-	@echo "  Adminer : https://$(DOMAIN_NAME)/adminer"
-	@echo "  GoAccess: https://$(DOMAIN_NAME)/goaccess"
-	@echo "  Static  : https://$(DOMAIN_NAME)/popcat"
-	@echo ""
-	@echo "Credentials:"
-	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRET_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"
-	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRET_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
-	@printf "  WP Redis (%s): %s\n" "$${WP_REDIS_USER:-default}" "$$(cat $(SECRET_DIR)/wp_redis_password.txt 2>/dev/null || echo missing)"
-	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRET_DIR)/db_password.txt 2>/dev/null || echo missing)"
-	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
-
 down: ## Stop and remove containers and network
 	@$(COMPOSE) down
 
-stop: ## Pause running containers
+stop: ## Stop running containers
 	@$(COMPOSE) stop
 
-start: ## Resume stopped containers
+start: ## Start stopped containers
 	@$(COMPOSE) start
+
+sandbox: ## Create a disposable Debian container
+	@docker run -it --rm debian:bookworm-slim bash
+
+# Information and inspection
+
+info: $(ENV) ## Show site URLs
+	@echo "Sites:"
+	@echo "  Wordpress : https://$(DOMAIN_NAME)"
+	@echo "  Adminer   : https://adminer.$(DOMAIN_NAME)"
+	@echo "  GoAccess  : https://goaccess.$(DOMAIN_NAME)"
+	@echo "  Static    : https://popcat.$(DOMAIN_NAME)"
+
+credentials: $(ENV) ## Show service credentials
+	@echo "Credentials:"
+	@printf "  WP User  (%s): %s\n" "$(WP_USER)" "$$(cat $(SECRET_DIR)/wp_user_password.txt 2>/dev/null || echo missing)"
+	@printf "  WP Admin (%s): %s\n" "$(WP_ADMIN_USER)" "$$(cat $(SECRET_DIR)/wp_admin_password.txt 2>/dev/null || echo missing)"
+	@printf "  Redis    (default): %s\n" "$$(cat $(SECRET_DIR)/wp_redis_password.txt 2>/dev/null || echo missing)"
+	@printf "  DB User  (%s): %s\n" "$(MYSQL_USER)" "$$(cat $(SECRET_DIR)/db_password.txt 2>/dev/null || echo missing)"
+	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
+
+status: ## Show container status
+	@$(COMPOSE) ps
+
+logs: ## Show recent container logs
+	@$(COMPOSE) logs --tail=50
+
+# Per-service commands
+
+$(SH_TARGETS): sh-%:
+	@$(COMPOSE) exec $* bash || true
+
+$(LOG_TARGETS): logs-%:
+	@$(COMPOSE) logs --tail=50 $*
+
+cache-flush: ## Flush WordPress Redis object cache
+	@$(COMPOSE) exec wordpress wp cache flush --path=/var/www/html --allow-root
+
+# Cleanup and rebuild
 
 clean: ## Remove containers and project Docker images
 	@$(COMPOSE) down --rmi local --remove-orphans
@@ -102,22 +140,6 @@ fclean: ## Full reset: wipe containers, images, volumes, data, and secrets
 	fi
 	@rm -f $(SECRETS)
 
-sandbox: ## Create a disposable debian container
-	@docker run -it --rm debian:bookworm-slim bash
+re: fclean ## Full reset and rebuild from scratch
+	@$(MAKE) --no-print-directory all
 
-status: ## Show container status
-	@$(COMPOSE) ps
-
-logs: ## Show recent container logs
-	@$(COMPOSE) logs --tail=50
-
-$(SH_TARGETS): sh-%:
-	@$(COMPOSE) exec $* bash || true
-
-$(LOG_TARGETS): logs-%:
-	@$(COMPOSE) logs --tail=50 $*
-
-cache-flush: ## Flush WordPress Redis object cache
-	@$(COMPOSE) exec wordpress wp cache flush --path=/var/www/html --allow-root
-
-re: fclean all ## Full reset and rebuild from scratch

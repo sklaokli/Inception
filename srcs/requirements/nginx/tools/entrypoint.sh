@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-readonly CONF_FILE="/etc/nginx/conf.d/default.conf"
-readonly CONF_TEMPLATE="${CONF_FILE}.template"
+readonly CONF_DIR="/etc/nginx/conf.d"
+readonly TEMPLATE_DIR="/etc/nginx/templates"
 readonly SSL_DIR="/etc/nginx/ssl"
 readonly SSL_CERT="${SSL_DIR}/inception.crt"
 readonly SSL_KEY="${SSL_DIR}/inception.key"
@@ -19,24 +19,26 @@ case "${DOMAIN_NAME}" in
 esac
 
 # Prepare required directories.
-mkdir -p "${SSL_DIR}"
+mkdir -p "${CONF_DIR}" "${SSL_DIR}"
 
-# Preserve the configuration template.
-if [ ! -f "${CONF_TEMPLATE}" ]; then
-    cp "${CONF_FILE}" "${CONF_TEMPLATE}"
-fi
+# Configure virtual hosts.
+echo "[Nginx] Configuring virtual hosts..."
 
-# Configure Nginx.
-echo "[Nginx] Configuring virtual host..."
+for template in "${TEMPLATE_DIR}"/*.conf; do
+    filename=$(basename "${template}")
 
-sed "s|__DOMAIN_NAME__|${DOMAIN_NAME}|g" \
-    "${CONF_TEMPLATE}" >"${CONF_FILE}"
+    sed "s|__DOMAIN_NAME__|${DOMAIN_NAME}|g" \
+        "${template}" > "${CONF_DIR}/${filename}"
+done
 
-# Generate the TLS certificate.
+# Define certificate hostnames.
+readonly TLS_NAMES="DNS:${DOMAIN_NAME},DNS:adminer.${DOMAIN_NAME},DNS:goaccess.${DOMAIN_NAME},DNS:popcat.${DOMAIN_NAME}"
+
+# Generate TLS certificate.
 if [ ! -f "${SSL_CERT}" ] ||
     [ ! -f "${SSL_KEY}" ] ||
     [ ! -f "${SSL_DOMAIN}" ] ||
-    [ "$(cat "${SSL_DOMAIN}")" != "${DOMAIN_NAME}" ] ||
+    [ "$(cat "${SSL_DOMAIN}")" != "${TLS_NAMES}" ] ||
     ! openssl x509 -in "${SSL_CERT}" -checkend 0 \
         -noout >/dev/null 2>&1; then
 
@@ -50,17 +52,17 @@ if [ ! -f "${SSL_CERT}" ] ||
         -keyout "${SSL_KEY}.tmp" \
         -out "${SSL_CERT}.tmp" \
         -subj "/C=TH/ST=Bangkok/L=Bangkok/O=42Bangkok/OU=Student/CN=${DOMAIN_NAME}" \
-        -addext "subjectAltName=DNS:${DOMAIN_NAME}"
+        -addext "subjectAltName=${TLS_NAMES}"
 
     chmod 600 "${SSL_KEY}.tmp"
 
     mv "${SSL_KEY}.tmp" "${SSL_KEY}"
     mv "${SSL_CERT}.tmp" "${SSL_CERT}"
 
-    printf '%s\n' "${DOMAIN_NAME}" >"${SSL_DOMAIN}"
+    printf '%s\n' "${TLS_NAMES}" > "${SSL_DOMAIN}"
 fi
 
-# Validate Nginx configuration.
+# Validate configuration.
 nginx -t
 
 # Start Nginx.

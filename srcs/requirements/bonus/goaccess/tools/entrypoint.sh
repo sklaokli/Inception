@@ -35,4 +35,4 @@ exec goaccess "${LOG_FILE}" \
     --real-time-html \
     --addr=0.0.0.0 \
     --port=8081 \
-    --ws-url="wss://${DOMAIN_NAME}:443/goaccess-ws"
+    --ws-url="wss://goaccess.${DOMAIN_NAME}:443/goaccess-ws"
