@@ -1,98 +1,158 @@
 # User Documentation
 
-This guide explains how an end user or administrator can operate, access, and verify the **Inception** stack.
+This guide explains how an end user or administrator can operate, access and verify the **Inception** stack.
 
 ---
 
 ## 1. Services Provided by the Stack
 
-The infrastructure runs three isolated Docker containers connected on a private bridge network (`inception`):
+Eight dedicated containers communicate over the `inception` bridge network.
 
-| Service | Purpose | Exposure |
-| :--- | :--- | :--- |
-| **NGINX** | Reverse proxy and web server acting as the sole entrypoint over HTTPS (TLSv1.2 / TLSv1.3). | Host port `443` only |
-| **WordPress + PHP-FPM** | Serves the WordPress application and processes PHP requests via FastCGI (`php-fpm8.2`). | Internal port `9000` |
-| **MariaDB** | Relational database storing WordPress posts, users, and site settings. | Internal port `3306` |
+| Service | Purpose |
+| :--- | :--- |
+| NGINX | Secure HTTPS access to the web applications. |
+| WordPress | Website content, administration and publishing. |
+| MariaDB | Stores WordPress posts, users and settings. |
+| Redis | Accelerates database-backed WordPress operations using object caching. |
+| Adminer | Browser-based database administration. |
+| GoAccess | NGINX access statistics and live traffic dashboard. |
+| Popcat | Interactive static bonus website. |
+| FTP | Local file upload, download and management of WordPress files. |
 
 ---
 
 ## 2. Starting and Stopping the Project
 
-Run all commands from the root directory of the repository:
+Run commands from the repository root.
 
-- **Build and start all services in the background:**
-  ```bash
-  make
-  # or
-  make up
-  ```
-- **Pause running services (keeps containers and data intact):**
-  ```bash
-  make stop
-  ```
-- **Resume paused services:**
-  ```bash
-  make start
-  ```
-- **Stop and remove containers and the network (persistent data remains):**
-  ```bash
-  make down
-  ```
-- **Full reset (deletes containers, images, volumes, persistent host data, and generated secrets):**
-  ```bash
-  make fclean
-  ```
+| Command | Action |
+| :--- | :--- |
+| `make` | Build and start all services. |
+| `make up` | Start services in the background. |
+| `make stop` | Stop running containers while retaining data. |
+| `make start` | Start existing stopped containers. |
+| `make down` | Stop and remove containers and the network; retain data. |
+| `make status` | Show current container status. |
+| `make info` | Show service addresses. |
+| `make logs` | Show recent logs. |
+
+A fresh installation can take longer because WordPress must download files, initialize its database and install the cache plugin.
+
+**Warning:** `make fclean` and `make re` erase the persistent website and database files and generated secrets. Do not use either for ordinary restarts.
 
 ---
 
-## 3. Accessing the Website and Administration Panel
+## 3. Accessing the Services
 
-Ensure your local domain resolves to your host/VM by having `127.0.0.1 sklaokli.42.fr` (matching `DOMAIN_NAME` in `srcs/.env`) inside `/etc/hosts`.
+Make sure the client's hosts file maps the domain names to the appropriate host or VM address. For local access:
 
-- **Main Website:** `https://sklaokli.42.fr`
-- **WordPress Administration Panel:** `https://sklaokli.42.fr/wp-admin` (or `https://sklaokli.42.fr/wp-login.php`)
+```text
+127.0.0.1 sklaokli.42.fr adminer.sklaokli.42.fr goaccess.sklaokli.42.fr popcat.sklaokli.42.fr
+```
 
-> **Note:** Because the TLS certificate is self-signed, your browser will show a security warning on the first visit. Accept/proceed past the self-signed certificate warning to open the site.
+| Service | Address |
+| :--- | :--- |
+| WordPress | https://sklaokli.42.fr |
+| WordPress admin | https://sklaokli.42.fr/wp-admin/ |
+| Adminer | https://adminer.sklaokli.42.fr |
+| GoAccess | https://goaccess.sklaokli.42.fr |
+| Popcat | https://popcat.sklaokli.42.fr |
+| FTP | ftp://127.0.0.1:21 |
+
+NGINX uses a self-signed certificate for this development environment. Verify the expected hostname and certificate before proceeding through a browser warning.
+
+### WordPress
+
+Sign in using the administrator account from `make credentials` to manage the site, or use the secondary author account to create and manage its own posts.
+
+### Adminer
+
+Choose MySQL as the database system. Enter `mariadb` as the server, the application username and password shown by `make credentials`, and the database name from `srcs/.env`. Browse tables or run SQL queries. Avoid changing tables directly unless you understand the consequences.
+
+### GoAccess
+
+Open the dashboard to see NGINX access statistics. Generate new web requests to observe live updates. GoAccess is intended for local evaluation; do not expose internal access statistics publicly.
+
+### Popcat
+
+Open the static site and interact with the cat counter. Sound and reset controls are provided by the website.
+
+### FTP
+
+Use an FTP client with these settings:
+
+| Setting | Value |
+| :--- | :--- |
+| Protocol | Plain FTP |
+| Host | `127.0.0.1` |
+| Port | `21` |
+| Username | `ftpuser` |
+| Password | See `make credentials` |
+| Transfer mode | Passive |
+
+FTP is accessible locally and shares the WordPress website files. Test listing from the Linux host:
+
+```bash
+curl --user ftpuser ftp://127.0.0.1/
+```
+
+Enter the password when prompted. To upload a disposable file:
+
+```bash
+printf 'Inception FTP test\n' > /tmp/ftp-test.txt
+curl --user ftpuser -T /tmp/ftp-test.txt ftp://127.0.0.1/
+curl --user ftpuser ftp://127.0.0.1/ftp-test.txt
+curl --user ftpuser -Q 'DELE ftp-test.txt' ftp://127.0.0.1/
+```
+
+Plain FTP does not encrypt credentials or transfers. Only use it in the trusted local environment. Changes to shared files affect the live website; the FTP account is privileged and must not be shared with untrusted users.
 
 ---
 
 ## 4. Locating and Managing Credentials
 
-Non-sensitive settings and confidential passwords are stored separately:
+Run:
 
-- **Non-sensitive configuration (`srcs/.env`):**
-  Contains `DOMAIN_NAME`, `MYSQL_DATABASE`, `MYSQL_USER`, `WP_TITLE`, `WP_ADMIN_USER`, `WP_ADMIN_EMAIL`, `WP_USER`, and `WP_USER_EMAIL`.
-- **Passwords (`secrets/`):**
-  Mounted securely at runtime into `/run/secrets/` inside the containers:
-  - `secrets/db_root_password.txt` — MariaDB `root` password
-  - `secrets/db_password.txt` — MariaDB application user (`MYSQL_USER`) password
-  - `secrets/wp_admin_password.txt` — WordPress administrator (`WP_ADMIN_USER`) password
-  - `secrets/wp_user_password.txt` — Secondary WordPress author (`WP_USER`) password
+```bash
+make credentials
+```
 
-### Rotating or Changing Credentials
-- If `make setup` generated random passwords, run `make info` (or inspect `secrets/*.txt`, permissions `0600`) to get your login passwords.
-- To set custom passwords before the first launch, edit the files in `secrets/` before running `make up`.
-- Once WordPress and MariaDB have initialized their volumes, changing `secrets/*.txt` alone will not overwrite passwords already stored in the database; update them inside WordPress (`Users` -> `Profile` or `wp user update`) or MariaDB (`ALTER USER`), or run `make fclean && make up` for a clean re-initialization.
+Do this privately; the command prints actual passwords.
+
+| File | Purpose |
+| :--- | :--- |
+| `secrets/db_root_password.txt` | MariaDB root password |
+| `secrets/db_password.txt` | MariaDB application password |
+| `secrets/wp_admin_password.txt` | WordPress administrator password |
+| `secrets/wp_user_password.txt` | WordPress author password |
+| `secrets/wp_redis_password.txt` | Redis authentication |
+| `secrets/ftp_password.txt` | FTP login |
+
+Non-sensitive configuration is stored in `srcs/.env`. Keep both that file and all password files out of Git.
+
+### Changing Passwords
+
+Before first initialization, passwords can be provided through the relevant secret files. After initialization, changing a file alone does not reliably update credentials already stored in WordPress or MariaDB. Coordinate account changes, secret files and dependent configuration; Redis and FTP also need their runtime configurations reapplied. Back up data before a destructive reset. Never expose passwords in logs or screenshots.
 
 ---
 
 ## 5. Checking That Services Are Running Correctly
 
-- **Check container status:**
-  ```bash
-  make status
-  ```
-  All three containers (`nginx`, `wordpress`, `mariadb`) should show status `Up`.
-- **Inspect recent service logs:**
-  ```bash
-  make logs
-  ```
-- **Test HTTPS & TLS protocol from the terminal:**
-  ```bash
-  curl -kI --tlsv1.2 https://sklaokli.42.fr
-  ```
-  Verify that TLSv1.0/1.1 are rejected (for example, `curl -kI --tlsv1.1 --tls-max 1.1 https://sklaokli.42.fr` fails the handshake).
-- **Check MariaDB connectivity from inside the container:**
-  ```bash
-  docker exec -it mariadb mariadb -u root -p"$(cat secrets/db_root_password.txt)" -e "SHOW DATABASES;"
-  ```
+```bash
+make status
+make logs
+```
+
+All eight containers should show `Up` after initialization. Test the HTTPS endpoints:
+
+```bash
+for host in sklaokli.42.fr adminer.sklaokli.42.fr goaccess.sklaokli.42.fr popcat.sklaokli.42.fr; do
+    printf '%-30s ' "$host"
+    curl -ksS --max-time 10 -o /dev/null -w 'HTTP %{http_code}\n' "https://$host"
+done
+```
+
+Expect HTTP 200 for the four home pages once ready. The curl `-k` option is used only for the known local self-signed certificate.
+
+If a service is unavailable, inspect its logs using `make logs-<service>`. For WordPress, check `make logs-wordpress` and wait until the service has finished initialization. For persistent problems consult [DEV_DOC.md](DEV_DOC.md).
+
