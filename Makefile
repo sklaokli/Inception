@@ -35,7 +35,7 @@ export DATA_PATH
 # Phony targets
 .PHONY: all setup build help
 .PHONY: up down stop start sandbox
-.PHONY: info credentials status logs cache-flush
+.PHONY: services credentials ps logs cache-flush
 .PHONY: clean fclean re
 .PHONY: $(SH_TARGETS) $(LOG_TARGETS)
 
@@ -80,7 +80,7 @@ build: setup ## Build Docker images
 up: setup ## Start containers in the background
 	@$(COMPOSE) up -d
 	@echo ""
-	@$(MAKE) --no-print-directory info
+	@$(MAKE) --no-print-directory services
 
 down: ## Stop and remove containers and network
 	@$(COMPOSE) down
@@ -96,7 +96,7 @@ sandbox: ## Create a disposable Debian container
 
 # Information and inspection
 
-info: $(ENV) ## Show service addresses
+services: $(ENV) ## Show service addresses
 	@echo "Services:"
 	@echo "  Wordpress : https://$(DOMAIN_NAME)"
 	@echo "  Adminer   : https://adminer.$(DOMAIN_NAME)"
@@ -113,7 +113,7 @@ credentials: $(ENV) ## Show service credentials
 	@printf "  DB Root  (root): %s\n" "$$(cat $(SECRET_DIR)/db_root_password.txt 2>/dev/null || echo missing)"
 	@printf "  FTP      (%s): %s\n" "$(FTP_USER)" "$$(cat $(SECRET_DIR)/ftp_password.txt 2>/dev/null || echo missing)"
 
-status: ## Show container status
+ps: ## Show container processes
 	@$(COMPOSE) ps
 
 logs: ## Show recent container logs
